@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self';
+  script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com;
+  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net;
+  font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:;
+  connect-src 'self' https://cdn.jsdelivr.net https://chthxazipfeqdwljtlxm.supabase.co wss://chthxazipfeqdwljtlxm.supabase.co;
+  worker-src 'self' blob:;
+  manifest-src 'self';
+  object-src 'none';
+  base-uri 'self';
+  form-action 'self';
+  frame-src 'none';
+  upgrade-insecure-requests">
+<meta name="theme-color" content="#2d3463">
+<link rel="manifest" href="./manifest.webmanifest?v=5&release=20261204">
+<title>Resident Manager</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icone-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icone.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Resident Manager">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+<script>
+// Lightweight local Supabase client: this app uses only RPC and Edge Function calls.
+window.supabase = window.supabase || {
+  createClient: function (baseUrl, anonKey) {
+    const headers = { apikey: anonKey, Authorization: 'Bearer ' + anonKey };
+    async function request(url, options) {
+      try {
+        const response = await fetch(url, options);
+        const raw = await response.text();
+        let payload = null;
+        try { payload = raw ? JSON.parse(raw) : null; } catch (_) { payload = raw; }
+        if (!response.ok) {
+          const detail = payload && typeof payload === 'object' ? payload : {};
+          return { data: null, error: { message: detail.message || detail.msg || detail.error || ('HTTP ' + response.status), code: detail.code, details: detail.details, hint: detail.hint, status: response.status } };
+        }
+        return { data: payload, error: null };
+      } catch (error) {
+        return { data: null, error: { message: error.message || 'Network request failed', name: error.name || 'NetworkError' } };
+      }
+    }
+    return {
+      rpc: function (name, args, options) {
+        return request((baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl) + '/rest/v1/rpc/' + encodeURIComponent(name), {
+          method: 'POST',
+          headers: Object.assign({}, headers, { 'Content-Type': 'application/json', Accept: 'application/json' }),
+          body: JSON.stringify(args || {}),
+          signal: options && options.signal
+        });
+      },
+      functions: {
+        invoke: function (name, options) {
+          const opts = options || {};
+          const extra = opts.headers || {};
+          return request((baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl) + '/functions/v1/' + encodeURIComponent(name), {
+            method: opts.method || 'POST',
+            headers: Object.assign({}, headers, extra, { 'Content-Type': 'application/json' }),
+            body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+          });
+        }
+      }
+    };
+  }
+};
+</script>
+<link rel="stylesheet" href="./app.css?v=3&release=20261204" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/gh/elyavalipour-eng/amoozesh-resident-manager@fb5c3068ffce6bf777916bac2b99c0c07a3e0473/app.css'">
+<script>
+// Image compression helper is inlined to remove an unnecessary startup network request.
+window.ModirMedia = window.ModirMedia || Object.freeze({
+  compressImage: function (file) {
+    return new Promise(function (resolve) {
+      if (!(file instanceof File) || !file.type.startsWith('image/')) { resolve(null); return; }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          var canvas = document.createElement('canvas'), max = 1000;
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(null); return; }
+          var scale = Math.min(1, max / Math.max(w, h));
+          w = Math.max(1, Math.round(w * scale)); h = Math.max(1, Math.round(h * scale));
+          canvas.width = w; canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) { resolve(null); return; }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.62));
+        };
+        img.onerror = function () { resolve(null); };
+        img.src = ev.target.result;
+      };
+      reader.onerror = function () { resolve(null); };
+      reader.readAsDataURL(file);
+    });
+  }
+});
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+(function () {
+  var bootError = '';
+  var app = document.getElementById('app');
+  function remember(message) {
+    if (!bootError) bootError = String(message || 'خطای نامشخص');
+  }
+  window.addEventListener('error', function (event) {
+    var target = event.target;
+    if (target && target.tagName === 'SCRIPT') {
+      var src = target.src || 'فایل جاوااسکریپت نامشخص';
+      remember('بارگذاری نشد: ' + src.replace(location.origin, ''));
+    } else if (event.message) {
+      remember((event.filename ? event.filename.replace(location.origin, '') + ' — ' : '') + event.message);
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event.reason;
+    remember('خطای اجرای برنامه: ' + (reason && reason.message ? reason.message : String(reason || 'وعده ناموفق')));
+  });
+  window.setTimeout(function () {
+    if (!app || app.childElementCount || app.textContent.trim()) return;
+    app.innerHTML = '<div style="max-width:560px;margin:12vh auto;padding:24px;text-align:center;background:#fff;border-radius:18px;color:#23264a;font-family:Vazirmatn,sans-serif;direction:rtl"><h2>برنامه کامل بارگذاری نشد</h2><p>جزئیات تشخیصی برای شناسایی مشکل:</p><pre style="white-space:pre-wrap;direction:ltr;text-align:left;background:#f1f2f7;padding:12px;border-radius:10px;font-size:12px">' + String(bootError || 'فایل راه‌اندازی اجرا نشد یا بارگذاری آن کامل نشد.').replace(/[&<>"]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}) + '</pre><button type="button" onclick="location.reload()" style="padding:10px 20px;border:0;border-radius:10px;background:#2d3463;color:#fff">بارگذاری مجدد</button></div>';
+  }, 180000);
+})();
+</script>
+
+<button id="modir-ai-launch" type="button" aria-label="دستیار هوشمند Resident Manager" title="دستیار هوشمند Resident Manager"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="16" r="9" fill="#fff"/><path d="M7 43c1.8-10 8-15 17-15s15.2 5 17 15" fill="#fff"/><path d="M17 17c1.5 2 4 3 7 3s5.5-1 7-3" fill="none" stroke="#344582" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+<section id="modir-ai-panel" aria-label="دستیار هوشمند Resident Manager">
+ <header id="modir-ai-head"><div><strong>دستیار هوشمند Resident Manager</strong><small>پاسخ‌گویی و راهنمای استفاده از سامانه</small></div><button id="modir-ai-close" type="button" aria-label="بستن">×</button></header>
+ <div id="modir-ai-messages"><div class="modir-ai-msg bot">سلام! سؤال خود را بنویسید یا یکی از پرسش‌های آماده را انتخاب کنید:</div><div id="modir-ai-faq" style="padding:4px 0 10px;display:flex;flex-wrap:wrap;gap:7px"><button type="button" data-faq="چطور وارد سامانه شوم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چطور وارد سامانه شوم؟</button><button type="button" data-faq="رمزم را فراموش کرده‌ام" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">رمزم را فراموش کرده‌ام</button><button type="button" data-faq="چرا نمی‌توانم وارد شوم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چرا نمی‌توانم وارد شوم؟</button><button type="button" data-faq="محدودیت دو دستگاه چیست؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">محدودیت دو دستگاه چیست؟</button><button type="button" data-faq="چطور ثبت‌نام کنم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چطور ثبت‌نام کنم؟</button><button type="button" data-faq="چقدر بدهکارم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چقدر بدهکارم؟</button><button type="button" data-faq="چطور پرداخت را ثبت کنم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چطور پرداخت را ثبت کنم؟</button><button type="button" data-faq="وضعیت پرداخت من چیست؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">وضعیت پرداخت من چیست؟</button><button type="button" data-faq="شارژ ماهانه چطور محاسبه می‌شود؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">شارژ ماهانه چطور محاسبه می‌شود؟</button><button type="button" data-faq="قبض آب چگونه تقسیم می‌شود؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">قبض آب چگونه تقسیم می‌شود؟</button><button type="button" data-faq="قبض گاز چگونه تقسیم می‌شود؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">قبض گاز چگونه تقسیم می‌شود؟</button><button type="button" data-faq="چرا سهم قبض من فرق دارد؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چرا سهم قبض من فرق دارد؟</button><button type="button" data-faq="چطور با مدیر ارتباط بگیرم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چطور با مدیر ارتباط بگیرم؟</button><button type="button" data-faq="درخواست‌هایم را کجا ببینم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">درخواست‌هایم را کجا ببینم؟</button><button type="button" data-faq="اعلانات ساختمان کجاست؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">اعلانات ساختمان کجاست؟</button><button type="button" data-faq="چرا اعلان دریافت نمی‌کنم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چرا اعلان دریافت نمی‌کنم؟</button><button type="button" data-faq="چطور برنامه را نصب کنم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چطور برنامه را نصب کنم؟</button><button type="button" data-faq="چرا صفحه باز نمی‌شود؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چرا صفحه باز نمی‌شود؟</button><button type="button" data-faq="چطور اطلاعات پروفایلم را تغییر دهم؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">چطور اطلاعات پروفایلم را تغییر دهم؟</button><button type="button" data-faq="این دستیار هوشمند چیکار می‌کنه؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">این دستیار هوشمند چیکار می‌کنه؟</button><button type="button" data-faq="آیا اطلاعات مالی من محرمانه است؟" style="border:1px solid var(--border,#dfe2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);padding:7px 10px;font:11px Vazirmatn,sans-serif;cursor:pointer">آیا اطلاعات مالی من محرمانه است؟</button></div></div>
+ <form id="modir-ai-compose"><input id="modir-ai-input" maxlength="1200" autocomplete="off" placeholder="سؤالتان را بنویسید..." aria-label="متن سؤال" required><button id="modir-ai-send" type="submit">ارسال</button></form>
+</section>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+(function () {
+  var files = ['./core.js?v=7&release=20261224','./icons.js?v=1&release=20261204','./theme-ui.js?v=1&release=20261204','./timing.js?v=1&release=20261204','./menu-ui.js?v=1&release=20261204','./alert-ui.js?v=1&release=20261204','./alert-center.js?v=2&release=20261204','./sms.js?v=1&release=20261204','./pwa.js?v=4&release=20261204','./assistant.js?v=2&release=20261204','./modal-ui.js?v=3&release=20261208','./push.js?v=2&release=20261204','./bale.js?v=1&release=20261204','./shell.js?v=20&release=20261224','./account-ui.js?v=1&release=20261204','./period-ui.js?v=2&release=20261204','./dashboard-ui.js?v=1&release=20261204','./dashboard.js?v=34&release=20261224','./community.js?v=13&release=20261210','./finance.js?v=35&release=20261224','./jalali-date.js?v=1&release=20261204','./management.js?v=31&release=20261206','./navigation.js?v=4&release=20261224'];
+  var mirrorBase = 'https://cdn.jsdelivr.net/gh/elyavalipour-eng/amoozesh-resident-manager@4922425bd46880121a24873c08d6666a33e95c52/';
+  var failed = false;
+
+  function showBootFailure(file, detail) {
+    if (failed) return;
+    failed = true;
+    var app = document.getElementById('app');
+    if (!app) return;
+    app.innerHTML = '<div style="direction:rtl;text-align:center;margin:12vh auto;padding:24px;max-width:560px;background:#fff;border-radius:18px;color:#23264a"><h2>بارگذاری برنامه متوقف شد</h2><p>دریافت فایل پس از دو مسیر ناموفق بود:</p><code style="direction:ltr;display:block;overflow-wrap:anywhere">' + file + '</code><p style="font-size:12px;color:#666">' + detail + '</p><button onclick="location.reload()" style="margin-top:18px;padding:10px 20px;border:0;border-radius:10px;background:#2d3463;color:white">بارگذاری مجدد</button></div>';
+  }
+
+  function fetchText(url, timeoutMs, sameOrigin) {
+    var controller = new AbortController();
+    var timeoutId = window.setTimeout(function () { controller.abort(); }, timeoutMs);
+    return fetch(url, {
+      method: 'GET',
+      cache: 'no-cache',
+      credentials: sameOrigin ? 'same-origin' : 'omit',
+      mode: sameOrigin ? 'same-origin' : 'cors',
+      signal: controller.signal
+    }).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.text();
+    }).finally(function () {
+      window.clearTimeout(timeoutId);
+    });
+  }
+
+  function loadSource(file) {
+    var relativePath = file.slice(2).split('?')[0];
+    var primaryUrl = new URL(file + (file.indexOf('?') === -1 ? '?' : '&') + 'boot_attempt=1', document.baseURI).href;
+    return fetchText(primaryUrl, 10000, true).catch(function () {
+      return fetchText(mirrorBase + relativePath, 12000, false);
+    }).catch(function (error) {
+      showBootFailure(relativePath + ' (same-origin + CDN)', 'مسیر اصلی و CDN پاسخ ندادند. ' + (error && error.message ? error.message : 'خطای شبکه'));
+      return null;
+    });
+  }
+
+  // Download all bundles concurrently, then execute them synchronously in their
+  // declared dependency order. Network timeouts therefore never include time
+  // spent waiting for an earlier script to execute.
+  Promise.all(files.map(loadSource)).then(function (sources) {
+    if (failed || sources.some(function (source) { return source === null; })) return;
+    for (var i = 0; i < sources.length; i++) {
+      var script = document.createElement('script');
+      script.textContent = sources[i] + '\n//# sourceURL=' + files[i].split('?')[0];
+      document.body.appendChild(script);
+      script.remove();
+    }
+  }).catch(function (error) {
+    showBootFailure('startup sequence', error && error.message ? error.message : 'خطای اجرای فایل‌ها');
+  });
+})();
+</script>
+</body>
+</html>
